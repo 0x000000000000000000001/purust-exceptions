@@ -24,7 +24,30 @@ pub fn purust_exception_raise(error: crate::UnknownType) -> ! {
 pub fn purust_exception_try(
     action: impl FnOnce() -> crate::UnknownType,
 ) -> Result<crate::UnknownType, crate::UnknownType> {
+    let _pure = purust_core::fast_exn::PureBoundaryGuard::enter();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(action)) {
+        Ok(value) => Ok(value),
+        Err(payload) => match payload.downcast::<std::sync::Arc<PurustExceptionError>>() {
+            Ok(error) => Err(purust_exception_box(*error)),
+            Err(payload) => std::panic::resume_unwind(payload),
+        },
+    }
+}
+
+#[inline]
+pub fn purust_exception_try_fast(
+    action: impl FnOnce() -> crate::UnknownType,
+) -> Result<crate::UnknownType, crate::UnknownType> {
+    let _guard = purust_core::fast_exn::CatchGuard::enter();
+    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(action));
+    drop(_guard);
+    if let Some(payload) = purust_core::fast_exn::take_pending() {
+        match payload.downcast::<PurustExceptionError>() {
+            Ok(error) => return Err(purust_exception_box(error)),
+            Err(_) => panic!("Unexpected fast exception payload"),
+        }
+    }
+    match res {
         Ok(value) => Ok(value),
         Err(payload) => match payload.downcast::<std::sync::Arc<PurustExceptionError>>() {
             Ok(error) => Err(purust_exception_box(*error)),
@@ -86,16 +109,37 @@ pub fn Effect_Exception_stackImpl<T>(
     nothing
 }
 
+#[inline]
+pub fn Effect_Exception_throwException_now(error: crate::UnknownType) -> crate::UnknownType {
+    if purust_core::fast_exn::is_active() {
+        let err = purust_exception_unbox(&error);
+        purust_core::fast_exn::set_pending(err);
+        crate::Value::Unit
+    } else {
+        purust_exception_raise(error)
+    }
+}
+
 pub fn Effect_Exception_throwException(error: crate::UnknownType) -> crate::UnknownType {
-    purust_exception_effect(move || purust_exception_raise(error.clone()))
+    purust_exception_effect(move || Effect_Exception_throwException_now(error.clone()))
+}
+
+#[inline]
+pub fn Effect_Exception_catchException_now(
+    handler: purust_core::Func1<crate::UnknownType, crate::UnknownType>,
+    action: crate::UnknownType,
+) -> crate::UnknownType {
+    match purust_exception_try_fast(|| action.unwrap_func1()(crate::Value::Unit)) {
+        Ok(value) => value,
+        Err(error) => handler(error).unwrap_func1()(crate::Value::Unit),
+    }
 }
 
 pub fn Effect_Exception_catchException(
     handler: purust_core::Func1<crate::UnknownType, crate::UnknownType>,
     action: crate::UnknownType,
 ) -> crate::UnknownType {
-    purust_exception_effect(move || match purust_exception_try(|| action.unwrap_func1()(crate::Value::Unit)) {
-        Ok(value) => value,
-        Err(error) => handler(error).unwrap_func1()(crate::Value::Unit),
+    purust_exception_effect(move || {
+        Effect_Exception_catchException_now(handler.clone(), action.clone())
     })
 }
