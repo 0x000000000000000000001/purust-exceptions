@@ -1,11 +1,7 @@
-// Error data can travel through Rust's Send panic payload without making
-// PureScript Value or its Rc-backed closures Send.
-#[derive(Debug)]
-pub struct PurustExceptionError {
-    pub message: String,
-    pub name: String,
-    pub cause: Option<std::sync::Arc<PurustExceptionError>>,
-}
+// Re-export the canonical error carrier from purust_core so idiomatic FFI
+// modules and generated bridges share the exact same TypeId without depending
+// on Purs_Effect_Exception directly.
+pub use purust_core::PurustExceptionError;
 
 fn purust_exception_box(error: std::sync::Arc<PurustExceptionError>) -> crate::UnknownType {
     crate::Value::Class(std::rc::Rc::new(error))
