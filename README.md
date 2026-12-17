@@ -20,21 +20,20 @@ provide the same transport to asynchronous runtimes such as Aff.
 ## Tests
 
 ```bash
-bin/test
-bin/test -c
+./bin/test
+./bin/test -c
 ```
 
-The Bash runner uses Spago installed in the sibling `purust` compiler and
-prefers the TAST compiler fork in `../../purescript`. Set `PURS` to choose its
-executable explicitly. `-c` also rebuilds Purust and clears this package's Spago
-cache. Every run regenerates this package's TAST and Rust output.
+The Bash runner compiles and runs the PureScript and Rust FFI test suite with
+`purust` and Cargo. Pass `-c` to clear this package's `.spago` and `.cache`
+first, or set `PURUST_BIN=/path/to/purust` to select another compiler binary.
 
-Tests retain the exception assertions from `gopurs-exceptions`, with the
-`errorWithName` arguments corrected to the PureScript API. Additional tests cover
-Effect/Ref sequencing, deferred replay, successful and failing `try`, nested
-handlers, preserved error and cause identity, structured values, and
-`unsafeThrowException`. The runner checks exact output and verifies that uncaught
-errors, throwing handlers, and native Rust panics exit unsuccessfully.
+Tests cover the upstream exception assertions (with `errorWithName` arguments
+matching the PureScript API), Effect/Ref sequencing, deferred replay, successful
+and failing `try`, nested handlers, preserved error and cause identity,
+structured values, and `unsafeThrowException`. The runner checks exact output
+and verifies that uncaught errors, throwing handlers, and native Rust panics
+exit unsuccessfully.
 
 ## Installation
 
